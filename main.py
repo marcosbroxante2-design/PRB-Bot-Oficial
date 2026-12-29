@@ -3,8 +3,6 @@ import discord
 from discord.ext import commands
 from config import TOKEN, GUILD_ID
 from database import init_db
-from cogs.membership import Membership
-from cogs.admin import Admin
 
 logging.basicConfig(
     level=logging.INFO,
@@ -16,27 +14,27 @@ intents = discord.Intents.default()
 intents.guilds = True
 intents.members = True
 
+
 class PTBBot(commands.Bot):
     async def setup_hook(self):
+        # Mantém a inicialização do banco, sem apagar nem modificar registros.
         await init_db()
-        await self.add_cog(Membership(self))
-        await self.add_cog(Admin(self))
 
-        # Views persistentes: os botões continuam funcionando após reiniciar.
-        from cogs.membership import RegistrationEntryView
-        self.add_view(RegistrationEntryView(self))
+        # Remove os comandos globais antigos do Discord.
+        self.tree.clear_commands(guild=None)
+        await self.tree.sync()
+        log.info("Comandos globais antigos removidos.")
 
+        # Remove também os comandos antigos do servidor configurado.
         if GUILD_ID:
             guild = discord.Object(id=GUILD_ID)
-            self.tree.copy_global_to(guild=guild)
+            self.tree.clear_commands(guild=guild)
             await self.tree.sync(guild=guild)
-            log.info("Comandos sincronizados no servidor %s", GUILD_ID)
-        else:
-            await self.tree.sync()
-            log.info("Comandos globais sincronizados.")
+            log.info("Comandos antigos removidos do servidor %s.", GUILD_ID)
 
     async def on_ready(self):
         log.info("Bot conectado como %s (ID: %s)", self.user, self.user.id)
+
 
 bot = PTBBot(command_prefix="!", intents=intents)
 
